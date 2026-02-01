@@ -1,10 +1,26 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Icon } from '../components/ui/Icon';
 import { Button } from '../components/ui/Button';
 import { useTheme } from '../context/ThemeContext';
+import { useData } from '../context/DataContext';
 
 export default function ExtractionConfig() {
   const { toggleTheme } = useTheme();
+  const { extractions, dictionaries, updateExtraction } = useData();
+  const navigate = useNavigate();
+
+  const uploadedDocs = extractions.filter(e => e.status === 'Uploaded');
+
+  const handleSubmit = () => {
+    uploadedDocs.forEach(doc => {
+      updateExtraction(doc.id, {
+        status: 'Needs Review',
+        statusColor: 'amber'
+      });
+    });
+    navigate('/dashboard');
+  };
 
   return (
     <div className="bg-background-light dark:bg-background-dark min-h-screen flex items-center justify-center p-4 relative">
@@ -24,7 +40,10 @@ export default function ExtractionConfig() {
                         Configure extraction parameters for your documents. Select the appropriate dictionary, strategy, and AI model. Flag items requiring Human-in-the-Loop (HITL) review if necessary.
                     </p>
                 </div>
-                <button className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800/50">
+                <button
+                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800/50"
+                    onClick={() => navigate('/')}
+                >
                     <Icon name="close" size="24px" />
                 </button>
             </div>
@@ -43,30 +62,28 @@ export default function ExtractionConfig() {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-800">
-                        <ConfigRow
-                            name="PDF_FCC_EN_Policy (1).pdf"
-                            meta="2.4 MB • Uploaded just now"
-                            defaultDict="Japan_Policy_Test_V2"
-                            defaultStrategy="Contextual Extraction - V2"
-                            defaultModel="GPT 4o"
-                            defaultHitl={true}
-                        />
-                        <ConfigRow
-                            name="Allianz_2024_0501_Fire_Policy.pdf"
-                            meta="1.8 MB • Uploaded 1 min ago"
-                            defaultDict="Fire_Specialty_Dict"
-                            defaultStrategy="Contextual Extraction - V2"
-                            defaultModel="GPT 4o"
-                            defaultHitl={false}
-                        />
-                        <ConfigRow
-                            name="Chubb_2024_1210_Fire_Policy_AAJ.pdf"
-                            meta="5.1 MB • Uploaded 2 mins ago"
-                            defaultDict="Fire_Specialty_Dict"
-                            defaultStrategy="Contextual Extraction - V2"
-                            defaultModel="GPT 4o"
-                            defaultHitl={true}
-                        />
+                        {uploadedDocs.length > 0 ? (
+                            uploadedDocs.map(doc => (
+                                <ConfigRow
+                                    key={doc.id}
+                                    id={doc.id}
+                                    name={doc.name}
+                                    meta={`${doc.size} • ${doc.date}`}
+                                    dictionaryId={doc.dictionaryId}
+                                    strategy={doc.strategy}
+                                    model={doc.model}
+                                    hitl={doc.hitl}
+                                    dictionaries={dictionaries}
+                                    updateExtraction={updateExtraction}
+                                />
+                            ))
+                        ) : (
+                            <tr>
+                                <td colSpan="6" className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
+                                    No new documents to configure.
+                                </td>
+                            </tr>
+                        )}
                     </tbody>
                 </table>
             </div>
@@ -78,8 +95,13 @@ export default function ExtractionConfig() {
                     <span>Retention Policy: Files are automatically removed after 30 days.</span>
                 </div>
                 <div className="flex items-center gap-3 w-full md:w-auto">
-                    <Button variant="secondary" className="flex-1 md:flex-none">Cancel</Button>
-                    <Button variant="primary" className="flex-1 md:flex-none shadow-lg shadow-accent/25 hover:shadow-accent/40 gap-2">
+                    <Button variant="secondary" className="flex-1 md:flex-none" onClick={() => navigate('/')}>Cancel</Button>
+                    <Button
+                        variant="primary"
+                        className="flex-1 md:flex-none shadow-lg shadow-accent/25 hover:shadow-accent/40 gap-2"
+                        onClick={handleSubmit}
+                        disabled={uploadedDocs.length === 0}
+                    >
                         <span>Submit</span>
                         <Icon name="rocket_launch" size="20px" />
                     </Button>
@@ -101,7 +123,7 @@ export default function ExtractionConfig() {
   );
 }
 
-function ConfigRow({ name, meta, defaultDict, defaultStrategy, defaultModel, defaultHitl }) {
+function ConfigRow({ id, name, meta, dictionaryId, strategy, model, hitl, dictionaries, updateExtraction }) {
     return (
         <tr className="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors group">
             <td className="px-6 py-4">
@@ -118,22 +140,35 @@ function ConfigRow({ name, meta, defaultDict, defaultStrategy, defaultModel, def
                 </div>
             </td>
             <td className="px-4 py-4">
-                <select className="form-select block w-full rounded-md border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm shadow-sm focus:border-accent focus:ring focus:ring-accent/20 dark:focus:ring-accent/20 focus:ring-opacity-50 transition-shadow py-2 text-slate-700 dark:text-slate-200 outline-none" defaultValue={defaultDict}>
-                    <option>Japan_Policy_Test_V2</option>
-                    <option>Global_Standard_V1</option>
-                    <option>Property_Custom_04</option>
-                    <option>Fire_Specialty_Dict</option>
+                <select
+                    className="form-select block w-full rounded-md border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm shadow-sm focus:border-accent focus:ring focus:ring-accent/20 dark:focus:ring-accent/20 focus:ring-opacity-50 transition-shadow py-2 text-slate-700 dark:text-slate-200 outline-none"
+                    value={dictionaryId}
+                    onChange={(e) => updateExtraction(id, { dictionaryId: e.target.value, dictName: dictionaries.find(d => d.id === e.target.value)?.name })}
+                >
+                    {dictionaries.map(dict => (
+                        <option key={dict.id} value={dict.id}>{dict.name}</option>
+                    ))}
+                    <option value="Japan_Policy_Test_V2">Japan_Policy_Test_V2</option>
+                    <option value="Fire_Specialty_Dict">Fire_Specialty_Dict</option>
                 </select>
             </td>
             <td className="px-4 py-4">
-                <select className="form-select block w-full rounded-md border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm shadow-sm focus:border-accent focus:ring focus:ring-accent/20 dark:focus:ring-accent/20 focus:ring-opacity-50 transition-shadow py-2 text-slate-700 dark:text-slate-200 outline-none" defaultValue={defaultStrategy}>
+                <select
+                    className="form-select block w-full rounded-md border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm shadow-sm focus:border-accent focus:ring focus:ring-accent/20 dark:focus:ring-accent/20 focus:ring-opacity-50 transition-shadow py-2 text-slate-700 dark:text-slate-200 outline-none"
+                    value={strategy}
+                    onChange={(e) => updateExtraction(id, { strategy: e.target.value })}
+                >
                     <option>Contextual Extraction - V2</option>
                     <option>Pattern Matching</option>
                     <option>LLM Reasoning Only</option>
                 </select>
             </td>
             <td className="px-4 py-4">
-                <select className="form-select block w-full rounded-md border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm shadow-sm focus:border-accent focus:ring focus:ring-accent/20 dark:focus:ring-accent/20 focus:ring-opacity-50 transition-shadow py-2 text-slate-700 dark:text-slate-200 outline-none" defaultValue={defaultModel}>
+                <select
+                    className="form-select block w-full rounded-md border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm shadow-sm focus:border-accent focus:ring focus:ring-accent/20 dark:focus:ring-accent/20 focus:ring-opacity-50 transition-shadow py-2 text-slate-700 dark:text-slate-200 outline-none"
+                    value={model}
+                    onChange={(e) => updateExtraction(id, { model: e.target.value })}
+                >
                     <option>GPT 4o</option>
                     <option>GPT-4 Turbo</option>
                     <option>Claude 3.5 Sonnet</option>
@@ -143,11 +178,15 @@ function ConfigRow({ name, meta, defaultDict, defaultStrategy, defaultModel, def
                 <input
                     className="h-5 w-5 rounded border-slate-300 text-accent focus:ring-accent focus:ring-offset-0 cursor-pointer transition-colors accent-accent"
                     type="checkbox"
-                    defaultChecked={defaultHitl}
+                    checked={hitl}
+                    onChange={(e) => updateExtraction(id, { hitl: e.target.checked })}
                 />
             </td>
             <td className="px-4 py-4 text-center">
-                <button className="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 p-2 rounded-full hover:bg-red-50 dark:hover:bg-red-900/20">
+                <button
+                    className="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 p-2 rounded-full hover:bg-red-50 dark:hover:bg-red-900/20"
+                    onClick={() => updateExtraction(id, { status: 'Deleted' })}
+                >
                     <Icon name="delete" size="20px" />
                 </button>
             </td>

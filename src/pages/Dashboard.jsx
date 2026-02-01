@@ -1,10 +1,25 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Icon } from '../components/ui/Icon';
 import { Button } from '../components/ui/Button';
-import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
+import { useData } from '../context/DataContext';
 
 export default function Dashboard() {
+  const { extractions, updateExtraction } = useData();
+  const navigate = useNavigate();
+
+  const dashboardDocs = extractions.filter(e => e.status !== 'Uploaded' && e.status !== 'Deleted');
+
+  const stats = {
+    total: dashboardDocs.length,
+    pending: dashboardDocs.filter(d => d.status === 'Needs Review' || d.status === 'Processing').length,
+    completed: dashboardDocs.filter(d => d.status === 'Completed').length,
+    successRate: dashboardDocs.length > 0
+        ? Math.round((dashboardDocs.filter(d => d.status === 'Completed').length / dashboardDocs.length) * 100) + '%'
+        : '0%'
+  };
+
   return (
     <div className="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 min-h-screen font-display pb-12">
       {/* Header (Specific to Screen 3) */}
@@ -75,7 +90,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             <StatCard
                 title="Total Extractions"
-                value="1,284"
+                value={stats.total}
                 trend="+12.5% vs last month"
                 trendIcon="trending_up"
                 trendColor="text-emerald-600 dark:text-emerald-400"
@@ -85,7 +100,7 @@ export default function Dashboard() {
             />
             <StatCard
                 title="Pending Reviews"
-                value="24"
+                value={stats.pending}
                 trend="-5% from yesterday"
                 trendIcon="arrow_downward"
                 trendColor="text-emerald-600 dark:text-emerald-400"
@@ -95,7 +110,7 @@ export default function Dashboard() {
             />
             <StatCard
                 title="Completed Today"
-                value="142"
+                value={stats.completed}
                 trend="-2.1% vs avg"
                 trendIcon="trending_down"
                 trendColor="text-rose-600 dark:text-rose-400"
@@ -105,7 +120,7 @@ export default function Dashboard() {
             />
             <StatCard
                 title="Success Rate"
-                value="98.2%"
+                value={stats.successRate}
                 trend="+0.4% improvement"
                 trendIcon="trending_up"
                 trendColor="text-emerald-600 dark:text-emerald-400"
@@ -124,7 +139,11 @@ export default function Dashboard() {
                         <Icon name="filter_list" size="18px" />
                         Filter
                     </Button>
-                    <Button variant="primary" className="flex-1 sm:flex-none gap-2 font-bold h-10 bg-marsh-accent hover:bg-sky-500">
+                    <Button
+                        variant="primary"
+                        className="flex-1 sm:flex-none gap-2 font-bold h-10 bg-marsh-accent hover:bg-sky-500"
+                        onClick={() => navigate('/config')}
+                    >
                         <Icon name="add" size="18px" />
                         New Extraction
                     </Button>
@@ -143,56 +162,31 @@ export default function Dashboard() {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        <DocRow
-                            name="Commercial_Property_Policy_2024.pdf"
-                            size="4.2 MB"
-                            status="Completed"
-                            statusColor="emerald"
-                            dict="Property Clause v2.1"
-                            model="GPT-4-Turbo"
-                            date="Oct 24, 2023 14:20"
-                        />
-                        <DocRow
-                            name="Liability_Summary_Marsh_Final.docx"
-                            size="1.8 MB"
-                            status="Needs Review"
-                            statusColor="amber"
-                            dict="General Liability Core"
-                            model="Claude-3-Opus"
-                            date="Oct 24, 2023 11:45"
-                        />
-                        <DocRow
-                            name="Claim_History_Report_2023.xlsx"
-                            size="12.5 MB"
-                            status="Processing"
-                            statusColor="blue"
-                            dict="Claims Audit Matrix"
-                            model="GPT-4-Vision"
-                            date="Oct 24, 2023 10:15"
-                        />
-                         <DocRow
-                            name="Renewal_Terms_Client_X.pdf"
-                            size="840 KB"
-                            status="Completed"
-                            statusColor="emerald"
-                            dict="Renewal Summary v1"
-                            model="GPT-4-Turbo"
-                            date="Oct 23, 2023 17:50"
-                        />
+                        {dashboardDocs.map(doc => (
+                            <DocRow
+                                key={doc.id}
+                                id={doc.id}
+                                name={doc.name}
+                                size={doc.size}
+                                status={doc.status}
+                                statusColor={doc.statusColor}
+                                dict={doc.dictName}
+                                model={doc.model}
+                                date={doc.date}
+                                onView={() => navigate(`/review/${doc.id}`)}
+                                onDelete={() => updateExtraction(doc.id, { status: 'Deleted' })}
+                            />
+                        ))}
                     </tbody>
                 </table>
             </div>
             <div className="px-6 py-4 bg-white dark:bg-slate-900 flex items-center justify-between border-t border-slate-200 dark:border-slate-800">
-                <p className="text-xs text-slate-500 font-medium uppercase tracking-wide">Showing 1 to 4 of 1,284 results</p>
+                <p className="text-xs text-slate-500 font-medium uppercase tracking-wide">Showing {dashboardDocs.length} results</p>
                 <div className="flex gap-2">
                     <button className="p-1 rounded border border-slate-200 dark:border-slate-700 text-slate-400 disabled:opacity-50" disabled>
                         <Icon name="chevron_left" />
                     </button>
                     <button className="px-3 py-1 rounded bg-marsh-blue text-white text-xs font-bold">1</button>
-                    <button className="px-3 py-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold">2</button>
-                    <button className="px-3 py-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold">3</button>
-                    <span className="px-2 text-slate-400 text-xs flex items-center">...</span>
-                    <button className="px-3 py-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold">321</button>
                     <button className="p-1 rounded border border-slate-200 dark:border-slate-700 text-slate-400">
                         <Icon name="chevron_right" />
                     </button>
@@ -221,7 +215,7 @@ function StatCard({ title, value, trend, trendIcon, trendColor, icon, iconBg, ic
     )
 }
 
-function DocRow({ name, size, status, statusColor, dict, model, date }) {
+function DocRow({ name, size, status, statusColor, dict, model, date, onView, onDelete }) {
     const statusClasses = {
         emerald: "border-emerald-200 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400",
         amber: "border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 text-amber-700 dark:text-amber-400",
@@ -263,13 +257,21 @@ function DocRow({ name, size, status, statusColor, dict, model, date }) {
             <td className="px-6 py-5 text-sm text-slate-500">{date}</td>
             <td className="px-6 py-5 text-right">
                 <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button className="p-2 hover:bg-marsh-accent/10 hover:text-marsh-accent rounded text-slate-400 transition-colors" title="View">
+                    <button
+                        className="p-2 hover:bg-marsh-accent/10 hover:text-marsh-accent rounded text-slate-400 transition-colors"
+                        title="View"
+                        onClick={onView}
+                    >
                         <Icon name="visibility" className="text-xl" />
                     </button>
                     <button className="p-2 hover:bg-marsh-accent/10 hover:text-marsh-accent rounded text-slate-400 transition-colors" title="Re-run">
                         <Icon name="refresh" className="text-xl" />
                     </button>
-                    <button className="p-2 hover:bg-rose-100 hover:text-rose-600 rounded text-slate-400 transition-colors" title="Delete">
+                    <button
+                        className="p-2 hover:bg-rose-100 hover:text-rose-600 rounded text-slate-400 transition-colors"
+                        title="Delete"
+                        onClick={onDelete}
+                    >
                         <Icon name="delete" className="text-xl" />
                     </button>
                 </div>
