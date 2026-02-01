@@ -2,9 +2,39 @@ import React, { useState } from 'react';
 import { Icon } from '../components/ui/Icon';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { useData } from '../context/DataContext';
 
 export default function DictionaryManagement() {
-  const [activeDictionary, setActiveDictionary] = useState('Property Policy');
+  const { dictionaries, addDictionary, addField, deleteField } = useData();
+  const [activeDictionaryId, setActiveDictionaryId] = useState(dictionaries[0]?.id);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const activeDictionary = dictionaries.find(d => d.id === activeDictionaryId) || dictionaries[0];
+
+  const handleCreateDictionary = () => {
+    const name = prompt('Enter dictionary name:');
+    if (name) {
+      const newDict = addDictionary(name);
+      setActiveDictionaryId(newDict.id);
+    }
+  };
+
+  const handleAddField = () => {
+    const name = prompt('Enter field name:');
+    if (name) {
+      addField(activeDictionary.id, {
+        name,
+        type: 'String',
+        typeVariant: 'info',
+        icon: 'text_fields',
+        desc: 'New field description.'
+      });
+    }
+  };
+
+  const filteredDictionaries = dictionaries.filter(d =>
+    d.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 font-display">
@@ -39,7 +69,7 @@ export default function DictionaryManagement() {
         {/* Sidebar */}
         <aside className="w-80 lg:w-96 flex flex-col bg-surface-light dark:bg-surface-dark border-r border-border-light dark:border-border-dark z-10">
           <div className="p-4 border-b border-border-light dark:border-border-dark space-y-4">
-            <Button className="w-full gap-2 font-bold" variant="primary">
+            <Button className="w-full gap-2 font-bold" variant="primary" onClick={handleCreateDictionary}>
               <Icon name="add" size="20px" />
               <span>Create New Dictionary</span>
             </Button>
@@ -51,80 +81,66 @@ export default function DictionaryManagement() {
                 className="block w-full p-2.5 pl-10 text-sm text-slate-900 bg-slate-50 dark:bg-slate-800 border-none rounded-lg focus:ring-2 focus:ring-accent dark:text-white dark:placeholder-slate-400 placeholder:text-slate-400 outline-none"
                 placeholder="Search dictionaries..."
                 type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-2 space-y-1">
-            <DictionaryItem
-                title="Property Policy"
-                meta="v2.1 • Updated 2h ago"
-                icon="book"
-                active={activeDictionary === 'Property Policy'}
-                onClick={() => setActiveDictionary('Property Policy')}
-            />
-            <DictionaryItem
-                title="Casualty Claims"
-                meta="v1.0 • Updated Yesterday"
-                icon="folder"
-                active={activeDictionary === 'Casualty Claims'}
-                onClick={() => setActiveDictionary('Casualty Claims')}
-            />
-            <DictionaryItem
-                title="Reinsurance Slip"
-                meta="v3.4 • Updated Oct 24"
-                icon="folder"
-                active={activeDictionary === 'Reinsurance Slip'}
-                onClick={() => setActiveDictionary('Reinsurance Slip')}
-            />
-            <DictionaryItem
-                title="Cargo Manifest"
-                meta="v1.2 • Updated Sep 12"
-                icon="folder"
-                active={activeDictionary === 'Cargo Manifest'}
-                onClick={() => setActiveDictionary('Cargo Manifest')}
-            />
+            {filteredDictionaries.map(dict => (
+                <DictionaryItem
+                    key={dict.id}
+                    title={dict.name}
+                    meta={`v${dict.version} • Updated ${dict.updatedAt}`}
+                    icon={dict.id === 'prop-policy' ? 'book' : 'folder'}
+                    active={activeDictionaryId === dict.id}
+                    onClick={() => setActiveDictionaryId(dict.id)}
+                />
+            ))}
           </div>
           <div className="p-4 border-t border-border-light dark:border-border-dark">
-            <p className="text-xs text-center text-slate-400 dark:text-slate-600">Showing 4 of 28 dictionaries</p>
+            <p className="text-xs text-center text-slate-400 dark:text-slate-600">Showing {filteredDictionaries.length} of {dictionaries.length} dictionaries</p>
           </div>
         </aside>
 
         {/* Main Content */}
         <main className="flex-1 flex flex-col min-w-0 bg-background-light dark:bg-background-dark overflow-y-auto">
             {/* Page Header */}
-            <div className="bg-surface-light dark:bg-surface-dark border-b border-border-light dark:border-border-dark px-8 py-6">
-                <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-                    <div>
-                        <div className="flex items-center gap-3 mb-2">
-                            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{activeDictionary}</h1>
-                            <Badge variant="success">Published</Badge>
+            {activeDictionary && (
+                <div className="bg-surface-light dark:bg-surface-dark border-b border-border-light dark:border-border-dark px-8 py-6">
+                    <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+                        <div>
+                            <div className="flex items-center gap-3 mb-2">
+                                <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{activeDictionary.name}</h1>
+                                <Badge variant={activeDictionary.status === 'Published' ? 'success' : 'info'}>{activeDictionary.status}</Badge>
+                            </div>
+                            <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                                <span className="font-medium text-slate-700 dark:text-slate-300">Version {activeDictionary.version}</span>
+                                <span className="size-1 rounded-full bg-slate-300 dark:bg-slate-600"></span>
+                                <span>Last updated by {activeDictionary.updatedBy}, {activeDictionary.updatedAt}</span>
+                            </p>
+                            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
+                                {activeDictionary.description}
+                            </p>
                         </div>
-                        <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                            <span className="font-medium text-slate-700 dark:text-slate-300">Version 2.1</span>
-                            <span className="size-1 rounded-full bg-slate-300 dark:bg-slate-600"></span>
-                            <span>Last updated by Sarah Jenkins, 2h ago</span>
-                        </p>
-                        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
-                            Standard extraction schema for commercial property insurance policies covering physical assets and business interruption.
-                        </p>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                        <Button variant="secondary" className="gap-2">
-                            <Icon name="edit_document" size="18px" />
-                            Edit Metadata
-                        </Button>
-                        <Button variant="danger" className="gap-2">
-                            <Icon name="delete" size="18px" />
-                            Delete
-                        </Button>
+                        <div className="flex items-center gap-3 shrink-0">
+                            <Button variant="secondary" className="gap-2">
+                                <Icon name="edit_document" size="18px" />
+                                Edit Metadata
+                            </Button>
+                            <Button variant="danger" className="gap-2">
+                                <Icon name="delete" size="18px" />
+                                Delete
+                            </Button>
+                        </div>
                     </div>
                 </div>
-            </div>
+            )}
 
             {/* Schema Fields */}
             <div className="px-8 py-6">
                 <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">Schema Fields <span className="text-slate-400 font-normal ml-1">(14)</span></h3>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">Schema Fields <span className="text-slate-400 font-normal ml-1">({activeDictionary?.fields.length || 0})</span></h3>
                     <div className="flex items-center gap-3">
                         <div className="relative">
                             <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
@@ -136,7 +152,7 @@ export default function DictionaryManagement() {
                                 type="text"
                             />
                         </div>
-                        <Button variant="primary" size="sm" className="font-bold gap-1">
+                        <Button variant="primary" size="sm" className="font-bold gap-1" onClick={handleAddField}>
                             <Icon name="add" size="20px" />
                             Add Field
                         </Button>
@@ -156,54 +172,23 @@ export default function DictionaryManagement() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border-light dark:divide-border-dark bg-white dark:bg-slate-900">
-                                <FieldRow
-                                    icon="key"
-                                    name="Policy Number"
-                                    type="String"
-                                    typeVariant="info"
-                                    desc="Unique alphanumeric identifier for the policy."
-                                />
-                                <FieldRow
-                                    icon="person"
-                                    name="Insured Name"
-                                    type="String"
-                                    typeVariant="info"
-                                    desc="Legal name of the insured entity."
-                                />
-                                <FieldRow
-                                    icon="payments"
-                                    name="Premium Amount"
-                                    type="Currency"
-                                    typeVariant="success"
-                                    desc="Total premium value before tax."
-                                />
-                                <FieldRow
-                                    icon="calendar_today"
-                                    name="Effective Date"
-                                    type="Date"
-                                    typeVariant="purple"
-                                    desc="Start date of the policy coverage period."
-                                />
-                                <FieldRow
-                                    icon="calendar_today"
-                                    name="Expiration Date"
-                                    type="Date"
-                                    typeVariant="purple"
-                                    desc="End date of the policy coverage period."
-                                />
-                                <FieldRow
-                                    icon="domain"
-                                    name="Underwriter"
-                                    type="String"
-                                    typeVariant="info"
-                                    desc="Name of the underwriter or carrier."
-                                />
+                                {activeDictionary?.fields.map(field => (
+                                    <FieldRow
+                                        key={field.id}
+                                        icon={field.icon}
+                                        name={field.name}
+                                        type={field.type}
+                                        typeVariant={field.typeVariant}
+                                        desc={field.desc}
+                                        onDelete={() => deleteField(activeDictionary.id, field.id)}
+                                    />
+                                ))}
                             </tbody>
                         </table>
                     </div>
                     {/* Pagination */}
                     <div className="bg-slate-50 dark:bg-slate-800/50 px-6 py-3 border-t border-border-light dark:border-border-dark flex items-center justify-between">
-                        <span className="text-xs text-slate-500 dark:text-slate-400">Showing 1-6 of 14 fields</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">Showing {activeDictionary?.fields.length || 0} fields</span>
                         <div className="flex gap-2">
                             <button className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 disabled:opacity-50" disabled>
                                 <Icon name="chevron_left" size="20px" />
@@ -261,7 +246,7 @@ function DictionaryItem({ title, meta, icon, active, onClick }) {
     )
 }
 
-function FieldRow({ icon, name, type, typeVariant, desc }) {
+function FieldRow({ icon, name, type, typeVariant, desc, onDelete }) {
     return (
         <tr className="hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors group">
             <td className="px-6 py-4 whitespace-nowrap">
@@ -281,7 +266,7 @@ function FieldRow({ icon, name, type, typeVariant, desc }) {
                     <button className="text-slate-400 hover:text-accent transition-colors p-1" title="Edit">
                         <Icon name="edit" size="20px" />
                     </button>
-                    <button className="text-slate-400 hover:text-red-500 transition-colors p-1" title="Delete">
+                    <button className="text-slate-400 hover:text-red-500 transition-colors p-1" title="Delete" onClick={onDelete}>
                         <Icon name="delete" size="20px" />
                     </button>
                 </div>

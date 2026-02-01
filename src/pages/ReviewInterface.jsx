@@ -1,15 +1,47 @@
 import React from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/ui/Icon';
-import { Button } from '../components/ui/Button';
+import { useData } from '../context/DataContext';
 
 export default function ReviewInterface() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { extractions, updateExtraction } = useData();
+
+  const extraction = extractions.find(e => e.id === id) || extractions[0];
+
+  const handleUpdateField = (index, value) => {
+    const newFields = [...extraction.fields];
+    newFields[index] = { ...newFields[index], value };
+    updateExtraction(extraction.id, { fields: newFields });
+  };
+
+  const handleToggleVerified = (index) => {
+    const newFields = [...extraction.fields];
+    newFields[index] = { ...newFields[index], verified: !newFields[index].verified };
+    updateExtraction(extraction.id, { fields: newFields });
+  };
+
+  const handleConfirm = () => {
+    updateExtraction(extraction.id, { status: 'Completed', statusColor: 'emerald' });
+    navigate('/dashboard');
+  };
+
+  const handleMarkAllReviewed = () => {
+    const newFields = extraction.fields.map(f => ({ ...f, verified: true }));
+    updateExtraction(extraction.id, { fields: newFields });
+  };
+
+  const verifiedCount = extraction.fields.filter(f => f.verified).length;
+  const needsReviewCount = extraction.fields.length - verifiedCount;
+
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-background-light text-slate-900 font-display antialiased">
       {/* Header */}
       <header className="flex-none z-30 bg-white border-b border-slate-200 shadow-sm relative">
         <div className="px-6 py-3 flex items-center justify-between">
             <div className="flex items-center gap-6">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/dashboard')}>
                     <div className="size-9 bg-[#002060] rounded-lg flex items-center justify-center text-white shadow-sm">
                         <Icon name="description" size="20px" />
                     </div>
@@ -24,10 +56,16 @@ export default function ReviewInterface() {
                 <div className="h-8 w-px bg-slate-200"></div>
                 <div className="flex flex-col">
                     <div className="flex items-center gap-2">
-                        <span className="text-slate-900 font-bold text-sm">Commercial_Property_Binder_Q3.pdf</span>
-                        <span className="bg-[#005BEA]/10 text-[#005BEA] text-[10px] uppercase font-bold px-1.5 py-0.5 rounded border border-[#005BEA]/20">Processing</span>
+                        <span className="text-slate-900 font-bold text-sm">{extraction.name}</span>
+                        <span className={`text-[10px] uppercase font-bold px-1.5 py-0.5 rounded border ${
+                            extraction.status === 'Completed'
+                            ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                            : 'bg-[#005BEA]/10 text-[#005BEA] border-[#005BEA]/20'
+                        }`}>
+                            {extraction.status}
+                        </span>
                     </div>
-                    <span className="text-slate-500 text-xs">ID: #8829-KA-2991</span>
+                    <span className="text-slate-500 text-xs">ID: #{extraction.id}</span>
                 </div>
             </div>
             <div className="flex items-center gap-3">
@@ -44,7 +82,10 @@ export default function ReviewInterface() {
                     <Icon name="settings" size="20px" />
                 </button>
                 <div className="h-6 w-px bg-slate-200 mx-1"></div>
-                <button className="flex h-9 items-center justify-center gap-2 rounded-lg bg-[#005BEA] hover:bg-[#0046B5] text-white px-5 text-sm font-bold shadow-sm transition-all hover:shadow-md transform active:scale-95">
+                <button
+                    className="flex h-9 items-center justify-center gap-2 rounded-lg bg-[#005BEA] hover:bg-[#0046B5] text-white px-5 text-sm font-bold shadow-sm transition-all hover:shadow-md transform active:scale-95"
+                    onClick={handleConfirm}
+                >
                     <Icon name="check_circle" size="20px" />
                     Confirm & Export
                 </button>
@@ -116,8 +157,8 @@ export default function ReviewInterface() {
                         <span className="text-xs font-bold text-slate-700">Confidence</span>
                         <span className="text-[10px] text-slate-400">Average Score</span>
                     </div>
-                    <div className="h-10 w-10 rounded-full border-4 border-green-500 flex items-center justify-center text-[10px] font-bold text-[#002060] bg-green-50">
-                        94%
+                    <div className={`h-10 w-10 rounded-full border-4 ${extraction.confidence > 90 ? 'border-green-500 bg-green-50' : 'border-yellow-500 bg-yellow-50'} flex items-center justify-center text-[10px] font-bold text-[#002060]`}>
+                        {extraction.confidence}%
                     </div>
                 </div>
             </div>
@@ -133,56 +174,26 @@ export default function ReviewInterface() {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 bg-white">
-                        <ReviewRow
-                            label="Policy Number"
-                            subLabel="Primary Key"
-                            value="MC-9982-12"
-                            score={98}
-                            verified={true}
-                        />
-                        <ReviewRow
-                            label="Effective Date"
-                            value="Oct 12, 2023"
-                            score={95}
-                            verified={true}
-                        />
-                        <ReviewRow
-                            label="Description of Ops"
-                            subLabel={
-                                <span className="text-[10px] text-[#005BEA] flex items-center gap-1 mt-1 font-semibold">
-                                    <Icon name="text_fields" size="12px" /> Long Text
-                                </span>
-                            }
-                            isTextArea={true}
-                            value="The Named Insured includes any person or organization for whom you are performing operations when you and such person or organization have agreed in writing in a contract or agreement that such person or organization be added as an additional insured on your policy. Such person or organization is an additional insured only with respect to liability for 'bodily injury', 'property damage' or 'personal and advertising injury' caused, in whole or in part, by: 1. Your acts or omissions; or 2. The acts or omissions of those acting on your behalf; in the performance of your ongoing operations for the additional insured. A person's or organization's status as an additional insured under this endorsement ends when your operations for that additional insured are completed."
-                            score={88}
-                            scoreColor="text-yellow-600"
-                            barColor="bg-yellow-400"
-                            verified={false}
-                            className="bg-slate-50/50 hover:bg-slate-50 border-l-2 border-[#005BEA]"
-                        />
-                        <ReviewRow
-                            label="Policy Exclusions"
-                            isDetails={true}
-                            score={92}
-                            verified={true}
-                        />
-                         <ReviewRow
-                            label="Premium"
-                            subLabel={
-                                <span className="text-[10px] text-orange-600 font-medium flex items-center gap-1 mt-0.5">
-                                    <Icon name="warning" size="12px" /> Low Confidence
-                                </span>
-                            }
-                            value="$ 12,500.00"
-                            score={45}
-                            scoreColor="text-orange-600"
-                            barColor="bg-orange-500"
-                            verified={false}
-                            className="bg-orange-50/30 hover:bg-orange-50/60"
-                            inputClassName="border-orange-300 focus:border-orange-500 focus:ring-orange-500/50"
-                            barBg="bg-slate-200"
-                        />
+                        {extraction.fields.length > 0 ? (
+                            extraction.fields.map((field, index) => (
+                                <ReviewRow
+                                    key={index}
+                                    label={field.name}
+                                    value={field.value}
+                                    score={field.score}
+                                    verified={field.verified}
+                                    isTextArea={field.type === 'textarea'}
+                                    onChange={(val) => handleUpdateField(index, val)}
+                                    onToggle={() => handleToggleVerified(index)}
+                                />
+                            ))
+                        ) : (
+                            <tr>
+                                <td colSpan="4" className="px-5 py-8 text-center text-slate-500 text-sm">
+                                    No fields extracted for this document yet.
+                                </td>
+                            </tr>
+                        )}
                     </tbody>
                 </table>
                 <div className="p-8 flex flex-col items-center justify-center text-slate-400 gap-2 opacity-60">
@@ -196,11 +207,16 @@ export default function ReviewInterface() {
             <div className="flex-none p-4 bg-white border-t border-slate-200 z-20 shadow-[0_-5px_15px_-5px_rgba(0,0,0,0.05)]">
                 <div className="flex items-center justify-between">
                     <div className="text-[10px] text-slate-400 flex items-center gap-4 font-semibold uppercase tracking-wider">
-                        <span className="flex items-center gap-1">5 Verified</span>
+                        <span className="flex items-center gap-1">{verifiedCount} Verified</span>
                         <span className="w-1 h-1 rounded-full bg-slate-300"></span>
-                        <span className="flex items-center gap-1 text-orange-500">1 Needs Review</span>
+                        <span className={`flex items-center gap-1 ${needsReviewCount > 0 ? 'text-orange-500' : 'text-green-500'}`}>
+                            {needsReviewCount} Needs Review
+                        </span>
                     </div>
-                    <button className="flex items-center justify-center rounded-lg bg-[#002060] text-white px-6 py-2.5 text-sm font-bold shadow-lg shadow-[#002060]/20 hover:bg-slate-800 transition-all hover:-translate-y-0.5">
+                    <button
+                        className="flex items-center justify-center rounded-lg bg-[#002060] text-white px-6 py-2.5 text-sm font-bold shadow-lg shadow-[#002060]/20 hover:bg-slate-800 transition-all hover:-translate-y-0.5"
+                        onClick={handleMarkAllReviewed}
+                    >
                         Mark All as Reviewed
                     </button>
                 </div>
@@ -212,15 +228,19 @@ export default function ReviewInterface() {
 }
 
 function ReviewRow({
-    label, subLabel, value, isTextArea, isDetails,
-    score, scoreColor = "text-green-600", barColor = "bg-green-500", barBg = "bg-slate-100",
-    verified, className = "group hover:bg-slate-50 transition-colors", inputClassName
+    label, subLabel, value, isTextArea,
+    score, verified, onChange, onToggle,
+    className = "group hover:bg-slate-50 transition-colors"
 }) {
+    const scoreColor = score > 80 ? "text-green-600" : score > 50 ? "text-yellow-600" : "text-orange-600";
+    const barColor = score > 80 ? "bg-green-500" : score > 50 ? "bg-yellow-400" : "bg-orange-500";
+    const barBg = "bg-slate-100";
+
     return (
         <tr className={className}>
             <td className="px-5 py-4 align-top">
                 <span className="text-xs font-bold text-[#002060] block">{label}</span>
-                {subLabel && (typeof subLabel === 'string' ? <span className="text-[10px] text-slate-400">{subLabel}</span> : subLabel)}
+                {subLabel && <span className="text-[10px] text-slate-400">{subLabel}</span>}
             </td>
             <td className="px-5 py-4 align-top">
                 {isTextArea ? (
@@ -228,32 +248,19 @@ function ReviewRow({
                         <textarea
                             className="block w-full rounded-md border-slate-300 shadow-sm focus:border-[#005BEA] focus:ring focus:ring-[#005BEA]/20 sm:text-xs text-slate-700 leading-relaxed scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent resize-y outline-none p-2 border"
                             rows="5"
-                            defaultValue={value}
+                            value={value}
+                            onChange={(e) => onChange(e.target.value)}
                         ></textarea>
                         <div className="absolute bottom-2 right-2 pointer-events-none text-slate-400">
                             <Icon name="drag_handle" size="14px" />
                         </div>
                     </div>
-                ) : isDetails ? (
-                    <details className="group/details text-xs text-slate-600 bg-white border border-slate-200 rounded p-2 open:shadow-sm open:border-slate-300">
-                        <summary className="font-bold text-[#002060] cursor-pointer list-none flex items-center gap-1 select-none">
-                            <Icon name="chevron_right" className="text-[14px] transition-transform group-open/details:rotate-90 text-slate-400" />
-                            <span>View Exclusions List (15 items)</span>
-                        </summary>
-                        <div className="mt-2 pl-5 space-y-1 leading-relaxed border-l-2 border-slate-100 ml-1">
-                            <p>1. Asbestos Exclusion</p>
-                            <p>2. Nuclear Energy Liability Exclusion</p>
-                            <p>3. Pollution Exclusion (Total)</p>
-                            <p>4. War or Military Action Exclusion</p>
-                            <p>5. Employment-Related Practices Exclusion</p>
-                            <p>... [View Full Document for Complete List]</p>
-                        </div>
-                    </details>
                 ) : (
                     <input
-                        className={`w-full text-sm font-medium text-slate-900 border-slate-200 rounded focus:border-[#005BEA] focus:ring-1 focus:ring-[#005BEA]/50 transition-shadow outline-none p-1 border ${inputClassName || ''}`}
+                        className={`w-full text-sm font-medium text-slate-900 border-slate-200 rounded focus:border-[#005BEA] focus:ring-1 focus:ring-[#005BEA]/50 transition-shadow outline-none p-1 border`}
                         type="text"
-                        defaultValue={value}
+                        value={value}
+                        onChange={(e) => onChange(e.target.value)}
                     />
                 )}
             </td>
@@ -267,7 +274,7 @@ function ReviewRow({
             </td>
             <td className="px-5 py-4 align-top pt-4 text-right">
                 <label className="relative inline-flex items-center cursor-pointer">
-                    <input className="sr-only peer" type="checkbox" defaultChecked={verified} />
+                    <input className="sr-only peer" type="checkbox" checked={verified} onChange={onToggle} />
                     <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#005BEA]"></div>
                 </label>
             </td>
